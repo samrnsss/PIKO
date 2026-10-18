@@ -78,7 +78,9 @@ useEffect(() => {
         <div className="habit-page">
 
             <h1>Habits</h1>
-
+            <p className="page-subtitle">
+                Always remember the 21/90 rule: It takes 21 days to build a habit, and 90 days to build a lifestyle.
+            </p>
             <div className="habit-input">
 
                 <input

@@ -4,12 +4,13 @@ import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 
-import { useState, useContext } from "react";
+import { useState, useContext, useEffect } from "react";
 import {
     BrowserRouter,
     Routes,
     Route,
-    useNavigate
+    useNavigate,
+    useLocation
 } from "react-router-dom";
 
 import { DataProvider } from "./context/DataContext";
@@ -30,6 +31,13 @@ import Notes from "./pages/Notes";
 function AppContent() {
 
     const navigate = useNavigate();
+    const location = useLocation();
+
+    useEffect(() => {
+        if (!location.search.includes("id=")) {
+            window.scrollTo(0, 0);
+        }
+    }, [location.pathname, location.search]);
 
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -206,6 +214,7 @@ function AppContent() {
 
                 <Navbar
                     searchOpen={searchOpen}
+                    showGreeting={location.pathname === "/"}
 
                     setSearchOpen={(value) => {
 

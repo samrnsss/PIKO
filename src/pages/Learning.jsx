@@ -79,7 +79,7 @@ useEffect(() => {
             <h1>Learning</h1>
 
             <p className="page-subtitle">
-                Aashna, keep tracking what you're learning.
+                Keep tracking what you're learning.
             </p>
 
             <div className="topic-input">

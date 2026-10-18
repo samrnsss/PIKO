@@ -54,14 +54,14 @@ function Sidebar({ setSearchOpen, setSearchTerm }) {
             {user && (
                 <Link
                     to="/profile"
-                    className="profile-section"
+                    className="profile-section desktop-profile"
                     onClick={() => {
                         setSearchOpen(false);
                         setSearchTerm("");
                     }}
                 >
                     <div className="profile-avatar">
-                        {user.name.charAt(0).toUpperCase()}
+                        {user?.name?.charAt(0).toUpperCase() || "U"}
                     </div>
 
                     <div className="profile-info">

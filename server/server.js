@@ -6,6 +6,8 @@ const taskRoutes = require("./routes/task");
 const goalRoutes = require("./routes/goals");
 const habitRoutes = require("./routes/habits");
 const topicRoutes = require("./routes/topics");
+const noteRoutes = require("./routes/notes");
+const projectRoutes = require("./routes/projects");
 
 console.log(
     "Loaded topic routes:",
@@ -26,6 +28,8 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/goals", goalRoutes);
 app.use("/api/habits", habitRoutes);
 app.use("/api/topics", topicRoutes);
+app.use("/api/notes", noteRoutes);
+app.use("/api/projects", projectRoutes);
 
 app.get("/", (req, res) => {
     res.json({

@@ -65,6 +65,7 @@ useEffect(() => {
     goals: [],
     habits: [],
     topics: [],
+    notes: []
 };
 
 localStorage.setItem(
@@ -802,102 +803,339 @@ async function deleteTask(id) {
     // =========================
     // PROJECTS
     // =========================
+    
+        // LOAD PROJECTS FROM MONGODB
+        useEffect(() => {
+            if (!user?.id) return;
 
-    function addProject(project) {
-        const newProject = {
-            id: Date.now(),
-            name: project.name,
-            description: project.description,
-            status: project.status,
-            completed: false
-        };
+            async function loadProjects() {
+                try {
+                    const response = await fetch(
+                        `${API_URL}/projects?userId=${user.id}`
+                    );
 
-        setData((prev) => ({
-            ...prev,
-            projects: [...prev.projects, newProject]
-        }));
-    }
+                    const result = await response.json();
 
-    function deleteProject(id) {
-        setData((prev) => ({
-            ...prev,
-            projects: prev.projects.filter(
-                (project) => project.id !== id
-            )
-        }));
-    }
-
-    function updateProjectStatus(id, status) {
-        setData((prev) => ({
-            ...prev,
-            projects: prev.projects.map((project) =>
-                project.id === id
-                    ? {
-                        ...project,
-                        status
+                    if (!response.ok) {
+                        console.error("Failed to load projects:", result);
+                        return;
                     }
-                    : project
-            )
-        }));
-    }
 
-    function toggleProject(id) {
-        setData((prev) => ({
-            ...prev,
-            projects: prev.projects.map((project) =>
-                project.id === id
-                    ? {
+                    const formattedProjects = result.map((project) => ({
                         ...project,
-                        completed:
-                            !project.completed
-                    }
-                    : project
-            )
-        }));
-    }
+                        id: project._id,
+                    }));
 
+                    setData((prev) => ({
+                        ...prev,
+                        projects: formattedProjects,
+                    }));
+                } catch (error) {
+                    console.error("Load projects error:", error);
+                }
+            }
+
+            loadProjects();
+        }, [user?.id]);
+
+        // ADD PROJECT
+        async function addProject(project) {
+            if (!user?.id) return;
+
+            try {
+                const response = await fetch(`${API_URL}/projects`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        userId: user.id,
+                        name: project.name,
+                        description: project.description || "",
+                        dueDate: project.dueDate || "",
+                        status: project.status || "Not Started",
+                        completed: false,
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    console.error("Add project failed:", result);
+                    return;
+                }
+
+                const newProject = {
+                    ...result,
+                    id: result._id,
+                };
+
+                setData((prev) => ({
+                    ...prev,
+                    projects: [...prev.projects, newProject],
+                }));
+            } catch (error) {
+                console.error("Add project error:", error);
+            }
+        }
+
+        // UPDATE PROJECT
+        async function updateProject(id, updates) {
+            if (!user?.id) return false;
+
+            const currentProject = data.projects.find(
+                (project) => project.id === id
+            );
+
+            if (!currentProject) {
+                console.error("Project not found:", id);
+                return false;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/projects/${id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        userId: user.id,
+                        name: updates.name ?? currentProject.name,
+                        description:
+                            updates.description ?? currentProject.description ?? "",
+                        dueDate: updates.dueDate ?? currentProject.dueDate ?? "",
+                        status: updates.status ?? currentProject.status ?? "Not Started",
+                        completed: updates.completed ?? currentProject.completed ?? false,
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    console.error("Update project failed:", result);
+                    return false;
+                }
+
+                const updatedProject = {
+                    ...result,
+                    id: result._id,
+                };
+
+                setData((prev) => ({
+                    ...prev,
+                    projects: prev.projects.map((project) =>
+                        project.id === id ? updatedProject : project
+                    ),
+                }));
+
+                return true;
+            } catch (error) {
+                console.error("Update project error:", error);
+                return false;
+            }
+        }
+
+        // DELETE PROJECT
+        async function deleteProject(id) {
+            if (!user?.id) return;
+
+            try {
+                const response = await fetch(
+                    `${API_URL}/projects/${id}?userId=${user.id}`,
+                    { method: "DELETE" }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    console.error("Delete project failed:", result);
+                    return;
+                }
+
+                setData((prev) => ({
+                    ...prev,
+                    projects: prev.projects.filter(
+                        (project) => project.id !== id
+                    ),
+                }));
+            } catch (error) {
+                console.error("Delete project error:", error);
+            }
+        }
+
+        // UPDATE PROJECT STATUS
+        async function updateProjectStatus(id, status) {
+            return await updateProject(id, { status });
+        }
+
+        // TOGGLE PROJECT COMPLETION
+        async function toggleProject(id) {
+            const project = data.projects.find(
+                (project) => project.id === id
+            );
+
+            if (!project) return;
+
+            return await updateProject(id, {
+                completed: !project.completed,
+            });
+        }
     // =========================
     // NOTES
     // =========================
 
-    function addNote(note) {
-        const newNote = {
-            id: Date.now(),
-            title: note.title,
-            content: note.content,
-            createdAt: new Date().toISOString()
-        };
+    //load notes from mongodb
+    useEffect(() => {
+        if(!user?.id) {
+            return;
+        }
 
-        setData((prev) => ({
-            ...prev,
-            notes: [...prev.notes, newNote]
-        }));
+        async function loadNotes() {
+            try {
+                const response = await fetch(
+                    `${API_URL}/notes?userId=${user.id}`
+                );
+
+                const notesFromDatabase = await response.json();
+
+                if(!response.ok) {
+                    console.error(
+                        "Failed to load notes:",
+                        notesFromDatabase
+                    );
+                    return;
+                }
+
+                const formattedNotes = notesFromDatabase.map((note) => ({
+                    ...note,
+                    id: note._id,
+                }));
+
+                setData((prev) => ({
+                    ...prev,
+                    notes: formattedNotes
+                }));
+            } catch (error) {
+                console.error("Error loading notes:", error);
+            }
+        }
+
+        loadNotes();
+    }, [user?.id]);
+
+
+    async function addNote(note) {
+        if(!user?.id) {
+            console.error("Cannot add note: user is not logged in.");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/notes`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    userId: user.id,
+                    title : note.title,
+                    content: note.content,
+                }),
+            });
+
+            const data = await response.json();
+
+            if(!response.ok) {
+                console.error("Add note failed:", data);
+                return;
+            }
+            const newNote = {
+                ...data,
+                id: data._id,
+            };
+
+            setData((prev) => ({
+                ...prev,
+                notes: [newNote, ...prev.notes],
+            }));
+        } catch (error) {
+            console.error("Error adding note:", error);
+        }
     }
 
-    function updateNote(id, updatedNote) {
-        setData((prev) => ({
-            ...prev,
-            notes: prev.notes.map((note) =>
-                note.id === id
-                    ? {
-                        ...note,
-                        title: updatedNote.title,
-                        content: updatedNote.content,
-                        updatedAt:
-                            new Date().toISOString()
-                    }
-                    : note
-            )
-        }));
+    async function updateNote(id, updatedNote) {
+        if (!user?.id) {
+            console.error("Cannot update note: user is not logged in.");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/notes/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    userId: user.id,
+                    title: updatedNote.title,
+                    content: updatedNote.content,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                console.error("Update note failed:", data);
+                return;
+            }
+
+            const updated = {
+                ...data,
+                id: data._id,
+            };
+
+            setData((prev) => ({
+                ...prev,
+                notes: prev.notes.map((note) =>
+                    note.id === id ? updated : note
+                ),
+            }));
+        } catch (error) {
+            console.error("Update note error:", error);
+        }
     }
 
-    function deleteNote(id) {
-        setData((prev) => ({
-            ...prev,
-            notes: prev.notes.filter(
-                (note) => note.id !== id
-            )
-        }));
+    async function deleteNote(id) {
+        if (!user?.id) {
+            console.error("Cannot delete note: user is not logged in.");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/notes/${id}`, {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    userId: user.id,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                console.error("Delete note failed:", data);
+                return;
+            }
+
+            setData((prev) => ({
+                ...prev,
+                notes: prev.notes.filter((note) => note.id !== id),
+            }));
+        } catch (error) {
+            console.error("Delete note error:", error);
+        }
     }
 
 
@@ -933,7 +1171,8 @@ async function deleteTask(id) {
 
                 projects: data.projects,
                 addProject,
-                deleteProject,
+                updateProject,
+                deleteProject,          
                 updateProjectStatus,
                 toggleProject,
 

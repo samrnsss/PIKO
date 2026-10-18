@@ -6,6 +6,7 @@ function Tasks() {
 
     const [searchParams] = useSearchParams();
     const selectedTaskId = searchParams.get("id");
+    const requestedDate = searchParams.get("date") || "";
 
     useEffect(() => {
 
@@ -35,8 +36,9 @@ function Tasks() {
     const [task, setTask] = useState("");
     const [priority, setPriority] = useState("Medium");
     const[filter, setFilter] = useState("All");
-    const [dueDate, setDueDate] = useState("");
+    const [dueDate, setDueDate] = useState(requestedDate);
     const [editingTaskId, setEditingTaskId] = useState(null);
+
 
     function handleAddTask() {
         if (task.trim() === "") {
@@ -68,6 +70,10 @@ function Tasks() {
 
         if(filter === "Low"){
             return task.priority === "Low";
+        }
+
+        if (filter === "Overdue") {
+            return getDueStatus(task) === "Overdue";
         }
         return true;
     })
