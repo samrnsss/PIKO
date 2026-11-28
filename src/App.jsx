@@ -3,6 +3,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
+import Landing from "./pages/Landing";
+import VerifyEmail from "./pages/VerifyEmail";
 
 import { useState, useContext, useEffect } from "react";
 import {
@@ -214,7 +216,7 @@ function AppContent() {
 
                 <Navbar
                     searchOpen={searchOpen}
-                    showGreeting={location.pathname === "/"}
+                    showGreeting={location.pathname === "/dashboard"}
 
                     setSearchOpen={(value) => {
 
@@ -309,7 +311,7 @@ function AppContent() {
                     <Routes>
 
                         <Route
-                            path="/"
+                            path="/dashboard"
                             element={<Dashboard />}
                         />
 
@@ -362,12 +364,18 @@ function AppContent() {
 
 
 function App() {
+    useEffect(() => {
+        document.documentElement.setAttribute("data-theme", localStorage.getItem("theme") === "dark" ? "dark" : "light");
+    }, []);
     return (
         <AuthProvider>
 
             <BrowserRouter>
 
                 <Routes>
+
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/verify-email" element={<VerifyEmail />} />
 
                     <Route
                         path="/signup"
