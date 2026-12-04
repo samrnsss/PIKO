@@ -1,12 +1,20 @@
 const express = require('express');
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("notes"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 const Note = require('../models/Note');
 
 
 //get: fetch notes for a user
-router.get('/', async (req, res) => {
+router.get('/', async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
         if (!userId) {
             return res.status(400).json({ 
                 message: "User ID is required",
@@ -17,17 +25,15 @@ router.get('/', async (req, res) => {
         });
         res.json(notes);
     } catch (error) {
-        console.error("Error fetching notes:", error);
-        res.status(500).json({ 
-            message: "Failed to fetch notes",
-        });
+        next(error);
     }
 });
 
 //post: create a new note
-router.post('/', async (req, res) => {
+router.post('/', async (req, res, next) => {
     try {
-        const { userId, title, content } = req.body;
+        const { title, content } = req.body;
+        const { userId } = req.auth;
         if (!userId) {
             return res.status(400).json({
                 message: "User ID is required",
@@ -47,17 +53,15 @@ router.post('/', async (req, res) => {
 
         res.status(201).json(note);
     } catch (error) {
-        console.error("Error creating note:", error);
-        res.status(500).json({
-            message: "Failed to create note",
-        });
+        next(error);
     }
 });
 
 //put: update an existing note
-router.put('/:id', async (req, res) => {
+router.put('/:id', async (req, res, next) => {
     try {
-        const { userId, title, content } = req.body;
+        const { title, content } = req.body;
+        const { userId } = req.auth;
 
         if(!userId){
             return res.status(400).json({
@@ -75,7 +79,7 @@ router.put('/:id', async (req, res) => {
                 content: content ?? "",
             },
             { 
-                new: true,
+                returnDocument: "after",
                 runValidators: true,
             }
         );
@@ -87,17 +91,14 @@ router.put('/:id', async (req, res) => {
         }
         res.json(note);
     } catch (error) {
-        console.error("Error updating note:", error);
-        res.status(500).json({
-            message: "Failed to update note",
-        });
+        next(error);
     }   
 });
 
 //delete: delete a note
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', async (req, res, next) => {
     try {
-        const { userId } = req.body;
+        const { userId } = req.auth;
 
         if(!userId){
             return res.status(400).json({
@@ -116,10 +117,7 @@ router.delete('/:id', async (req, res) => {
         }
         res.json({ message: "Note deleted successfully" });
     } catch (error) {
-        console.error("Error deleting note:", error);
-        res.status(500).json({
-            message: "Failed to delete note",
-        });
+        next(error);
     }
 });
 

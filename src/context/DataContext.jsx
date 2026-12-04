@@ -1,7 +1,8 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "./useAuth";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL, apiFetch } from "../lib/api";
+import { normalizeProject, projectUpdate } from "../lib/projectStatus";
 
 const DataContext = createContext();
 
@@ -22,57 +23,43 @@ const emptyData = {
 export function DataProvider({ children }) {
     const { user } = useAuth();
 
-    function loadUserData(email) {
-    if (!email) {
-        return emptyData;
-    }
+    const requestController = useRef(null);
+    const [dataError, setDataError] = useState("");
 
-    const key = getStorageKey(email);
-    const savedData = localStorage.getItem(key);
+    // Only activity is local. MongoDB resource arrays always come from the API.
+    const [data, setData] = useState(() => {
+        try {
+            const saved = localStorage.getItem(`piko_activity_${user.id}`);
+            const legacy = localStorage.getItem(getStorageKey(user.email));
+            const activity = saved ? JSON.parse(saved) : (legacy ? JSON.parse(legacy).activity : {});
+            return { ...emptyData, activity: activity && typeof activity === "object" && !Array.isArray(activity) ? activity : {} };
+        } catch {
+            return emptyData;
+        }
+    });
 
-    if (!savedData) {
-        return emptyData;
-    }
+    useEffect(() => {
+        const controller = new AbortController();
+        requestController.current = controller;
+        return () => controller.abort();
+    }, []);
 
-    try {
-        return {
-            ...emptyData,
-            ...JSON.parse(savedData)
-        };
-    } catch {
-        return emptyData;
-    }
-}
+    const request = useCallback(async (url, options = {}) => {
+        try {
+            const response = await apiFetch(url, { ...options, signal: requestController.current?.signal });
+            setDataError("");
+            return response;
+        } catch (error) {
+            if (error.name !== "AbortError" && error.status !== 401) setDataError(error.message);
+            throw error;
+        }
+    }, []);
 
-const [data, setData] = useState(() =>
-    loadUserData(user?.email)
-);
-
-// =========================
-// SAVE USER DATA
-// =========================
-
-useEffect(() => {
-    if (!user?.email) {
-        return;
-    }
-
-    const key = getStorageKey(user.email);
-
-    const dataForLocalStorage = {
-    ...data,
-    tasks: [],
-    goals: [],
-    habits: [],
-    topics: [],
-    notes: []
-};
-
-localStorage.setItem(
-    key,
-    JSON.stringify(dataForLocalStorage)
-);
-}, [data, user?.email]);
+    useEffect(() => {
+        try {
+            localStorage.setItem(`piko_activity_${user.id}`, JSON.stringify(data.activity));
+        } catch { /* Browser storage is optional; API persistence still works. */ }
+    }, [data.activity, user.id]);
 
     // =========================
     // ACTIVITY
@@ -100,8 +87,8 @@ useEffect(() => {
 
     async function loadTasks() {
         try {
-            const response = await fetch(
-                `${API_URL}/tasks?userId=${user.id}`
+            const response = await request(
+                `${API_URL}/tasks`
             );
 
             const tasksFromDatabase = await response.json();
@@ -121,18 +108,19 @@ useEffect(() => {
                 tasks: formattedTasks
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Load tasks error:", error);
         }
     }
 
     loadTasks();
-}, [user?.id]);
+}, [user?.id, request]);
 
 
 // CREATE TASK
 async function addTask(task) {
     try {
-        const response = await fetch(`${API_URL}/tasks`, {
+        const response = await request(`${API_URL}/tasks`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -141,7 +129,7 @@ async function addTask(task) {
                 text: task.text,
                 priority: task.priority,
                 dueDate: task.dueDate,
-                userId: user.id
+
             })
         });
 
@@ -162,6 +150,7 @@ async function addTask(task) {
             tasks: [newTask, ...prev.tasks]
         }));
     } catch (error) {
+        if (error.name === "AbortError") return;
         console.error("Create task error:", error);
     }
 }
@@ -170,7 +159,7 @@ async function addTask(task) {
 // UPDATE TASK
 async function updateTask(id, updatedTask) {
     try {
-        const response = await fetch(`${API_URL}/tasks/${id}`, {
+        const response = await request(`${API_URL}/tasks/${id}`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json"
@@ -179,7 +168,7 @@ async function updateTask(id, updatedTask) {
                 text: updatedTask.text,
                 priority: updatedTask.priority,
                 dueDate: updatedTask.dueDate,
-                userId: user.id
+
             })
         });
 
@@ -202,6 +191,7 @@ async function updateTask(id, updatedTask) {
             )
         }));
     } catch (error) {
+        if (error.name === "AbortError") return;
         console.error("Update task error:", error);
     }
 }
@@ -210,16 +200,14 @@ async function updateTask(id, updatedTask) {
 // TOGGLE TASK
 async function toggleTask(id) {
     try {
-        const response = await fetch(
+        const response = await request(
             `${API_URL}/tasks/${id}/toggle`,
             {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    userId: user.id
-                })
+                body: JSON.stringify({})
             }
         );
 
@@ -242,6 +230,7 @@ async function toggleTask(id) {
             )
         }));
     } catch (error) {
+        if (error.name === "AbortError") return;
         console.error("Toggle task error:", error);
     }
 }
@@ -250,8 +239,8 @@ async function toggleTask(id) {
 // DELETE TASK
 async function deleteTask(id) {
     try {
-        const response = await fetch(
-            `${API_URL}/tasks/${id}?userId=${user.id}`,
+        const response = await request(
+            `${API_URL}/tasks/${id}`,
             {
                 method: "DELETE"
             }
@@ -271,6 +260,7 @@ async function deleteTask(id) {
             )
         }));
     } catch (error) {
+        if (error.name === "AbortError") return;
         console.error("Delete task error:", error);
     }
 }
@@ -286,8 +276,8 @@ async function deleteTask(id) {
         }
         async function loadGoals() {
             try {
-                const response = await fetch(
-                    `${API_URL}/goals?userId=${user.id}`
+                const response = await request(
+                    `${API_URL}/goals`
                 );
                 const goalsFromDatabase = await response.json();
 
@@ -305,17 +295,18 @@ async function deleteTask(id) {
                     goals: formattedGoals
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Load goals error:", error);
             }
         }
 
         loadGoals();
-    }, [user?.id]);
+    }, [user?.id, request]);
 
     // CREATE GOAL
     async function addGoal(goal) {
         try {
-            const response = await fetch(
+            const response = await request(
                 `${API_URL}/goals`,
                 {
                     method: "POST",
@@ -325,7 +316,7 @@ async function deleteTask(id) {
                     body: JSON.stringify({
                         text: goal.text,
                         dueDate: goal.dueDate,
-                        userId: user.id
+
                     })
                 }
             );
@@ -347,6 +338,7 @@ async function deleteTask(id) {
                 goals: [newGoal, ...prev.goals]
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Add goal error:", error);
         }
     }
@@ -354,7 +346,7 @@ async function deleteTask(id) {
     // UPDATE GOAL
     async function updateGoal(id, updatedGoal) {
         try {
-            const response = await fetch(
+            const response = await request(
                 `${API_URL}/goals/${id}`,
                 {
                     method: "PUT",
@@ -364,7 +356,7 @@ async function deleteTask(id) {
                     body: JSON.stringify({
                         text: updatedGoal.text,
                         dueDate: updatedGoal.dueDate,
-                        userId: user.id
+
                     })
                 }
             );
@@ -388,6 +380,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Update goal error:", error);
         }
     }
@@ -396,16 +389,14 @@ async function deleteTask(id) {
 
     async function toggleGoal(id) {
         try {
-            const response = await fetch(
+            const response = await request(
                 `${API_URL}/goals/${id}/toggle`,
                 {
                     method: "PATCH",
                     headers: {
                         "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    userId: user.id
-                })
+                body: JSON.stringify({})
             }
             );
 
@@ -428,6 +419,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Toggle goal error:", error);
         }
     }
@@ -435,8 +427,8 @@ async function deleteTask(id) {
     //delete goal
     async function deleteGoal(id) {
         try {
-            const response = await fetch(
-                `${API_URL}/goals/${id}?userId=${user.id}`,
+            const response = await request(
+                `${API_URL}/goals/${id}`,
                 {
                     method: "DELETE"
                 }
@@ -455,6 +447,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Delete goal error:", error);
         }
     }
@@ -463,11 +456,11 @@ async function deleteTask(id) {
     useEffect(() => {
         if (!user?.id)
             return;
-        
+
         async function loadTopics() {
             try {
-                const response = await fetch(
-                    `${API_URL}/topics?userId=${user.id}`
+                const response = await request(
+                    `${API_URL}/topics`
                 );
 
                 const topicsFromDatabase = await response.json();
@@ -487,11 +480,12 @@ async function deleteTask(id) {
                     topics: formattedTopics
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Load topics error:", error);
             }
         }
         loadTopics();
-    }, [user?.id]);
+    }, [user?.id, request]);
 
     // HABITS
 
@@ -502,8 +496,8 @@ async function deleteTask(id) {
         }
         async function loadHabits() {
             try {
-                const response = await fetch(
-                    `${API_URL}/habits?userId=${user.id}`
+                const response = await request(
+                    `${API_URL}/habits`
                 );
                 const habitsFromDatabase = await response.json();
 
@@ -520,24 +514,25 @@ async function deleteTask(id) {
                     habits: formattedHabits
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Load habits error:", error);
             }
         }
         loadHabits();
-    }, [user?.id]);
+    }, [user?.id, request]);
 
     //create habit
 
     async function addHabit(habit) {
         try {
-            const response = await fetch(`${API_URL}/habits`, {
+            const response = await request(`${API_URL}/habits`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
                     name: habit,
-                    userId: user.id
+
                 })
             });
 
@@ -558,6 +553,7 @@ async function deleteTask(id) {
                 habits: [...prev.habits, newHabit]
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Create a habit error:", error);
         }
     }
@@ -565,14 +561,14 @@ async function deleteTask(id) {
     //update habit
     async function updateHabit(id, updatedHabit) {
         try {
-            const response = await fetch(`${API_URL}/habits/${id}`, {
+            const response = await request(`${API_URL}/habits/${id}`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
                     name: updatedHabit.name,
-                    userId: user.id
+
                 })
             });
 
@@ -597,6 +593,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Update habit error:", error);
         }
     }
@@ -605,15 +602,13 @@ async function deleteTask(id) {
     //toggle habit
     async function toggleHabit(id) {
         try {
-            const response = await fetch(`${API_URL}/habits/${id}/toggle`, 
+            const response = await request(`${API_URL}/habits/${id}/toggle`,
                 {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    userId: user.id
-                })
+                body: JSON.stringify({})
             });
 
             const data = await response.json();
@@ -631,10 +626,11 @@ async function deleteTask(id) {
             setData((prev) => ({
                 ...prev,
                 habits: prev.habits.map((habit) =>
-                    habit.id === id? updated : habit 
+                    habit.id === id? updated : habit
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Toggle habit error:", error);
         }
     }
@@ -642,8 +638,8 @@ async function deleteTask(id) {
     //delete habit
     async function deleteHabit(id) {
         try {
-            const response = await fetch(
-                `${API_URL}/habits/${id}?userId=${user.id}`, 
+            const response = await request(
+                `${API_URL}/habits/${id}`,
                 {
                 method: "DELETE"
                 }
@@ -662,6 +658,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Delete habit error:", error);
         }
     }
@@ -672,12 +669,12 @@ async function deleteTask(id) {
 
     async function addTopic(topic) {
         try {
-            const response = await fetch(`${API_URL}/topics`, {
-                method: "POST", 
+            const response = await request(`${API_URL}/topics`, {
+                method: "POST",
                 headers: {"Content-type": "application/json"},
                 body: JSON.stringify({
                     name: typeof topic === "string" ? topic : topic.name,
-                    userId: user.id
+
                 })
             });
 
@@ -698,18 +695,19 @@ async function deleteTask(id) {
                 topics: [...prev.topics, newTopic]
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Add topic error:", error);
         }
     }
 
     async function updateTopic(id, updatedTopic) {
         try {
-            const response = await fetch(`${API_URL}/topics/${id}`, {
+            const response = await request(`${API_URL}/topics/${id}`, {
                 method: "PUT",
                 headers: {"Content-type": "application/json"},
                 body: JSON.stringify({
                     name: updatedTopic.name,
-                    userId: user.id
+
                 })
             });
 
@@ -734,18 +732,17 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Update topic error:", error);
         }
     }
 
     async function toggleTopic(id) {
         try {
-            const response = await fetch(`${API_URL}/topics/${id}/toggle`, {
+            const response = await request(`${API_URL}/topics/${id}/toggle`, {
                 method: "PATCH",
                 headers: {"Content-type": "application/json"},
-                body: JSON.stringify({
-                    userId: user.id
-                })
+                body: JSON.stringify({})
             });
 
             const data = await response.json();
@@ -769,14 +766,15 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Toggle topic error:", error);
         }
     }
 
     async function deleteTopic(id) {
         try {
-            const response = await fetch(
-                `${API_URL}/topics/${id}?userId=${user.id}`,
+            const response = await request(
+                `${API_URL}/topics/${id}`,
                 {
                     method: "DELETE"
                 }
@@ -796,6 +794,7 @@ async function deleteTask(id) {
                 )
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Delete topic error:", error);
         }
     }
@@ -803,15 +802,15 @@ async function deleteTask(id) {
     // =========================
     // PROJECTS
     // =========================
-    
+
         // LOAD PROJECTS FROM MONGODB
         useEffect(() => {
             if (!user?.id) return;
 
             async function loadProjects() {
                 try {
-                    const response = await fetch(
-                        `${API_URL}/projects?userId=${user.id}`
+                    const response = await request(
+                        `${API_URL}/projects`
                     );
 
                     const result = await response.json();
@@ -822,7 +821,7 @@ async function deleteTask(id) {
                     }
 
                     const formattedProjects = result.map((project) => ({
-                        ...project,
+                        ...normalizeProject(project),
                         id: project._id,
                     }));
 
@@ -831,25 +830,26 @@ async function deleteTask(id) {
                         projects: formattedProjects,
                     }));
                 } catch (error) {
+                    if (error.name === "AbortError") return;
                     console.error("Load projects error:", error);
                 }
             }
 
             loadProjects();
-        }, [user?.id]);
+        }, [user?.id, request]);
 
         // ADD PROJECT
         async function addProject(project) {
             if (!user?.id) return;
 
             try {
-                const response = await fetch(`${API_URL}/projects`, {
+                const response = await request(`${API_URL}/projects`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                        userId: user.id,
+
                         name: project.name,
                         description: project.description || "",
                         dueDate: project.dueDate || "",
@@ -866,7 +866,7 @@ async function deleteTask(id) {
                 }
 
                 const newProject = {
-                    ...result,
+                    ...normalizeProject(result),
                     id: result._id,
                 };
 
@@ -875,6 +875,7 @@ async function deleteTask(id) {
                     projects: [...prev.projects, newProject],
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Add project error:", error);
             }
         }
@@ -892,20 +893,22 @@ async function deleteTask(id) {
                 return false;
             }
 
+            const nextProject = projectUpdate(currentProject, updates);
+
             try {
-                const response = await fetch(`${API_URL}/projects/${id}`, {
+                const response = await request(`${API_URL}/projects/${id}`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                        userId: user.id,
+
                         name: updates.name ?? currentProject.name,
                         description:
                             updates.description ?? currentProject.description ?? "",
                         dueDate: updates.dueDate ?? currentProject.dueDate ?? "",
-                        status: updates.status ?? currentProject.status ?? "Not Started",
-                        completed: updates.completed ?? currentProject.completed ?? false,
+                        status: nextProject.status,
+                        completed: nextProject.completed,
                     }),
                 });
 
@@ -917,7 +920,7 @@ async function deleteTask(id) {
                 }
 
                 const updatedProject = {
-                    ...result,
+                    ...normalizeProject(result),
                     id: result._id,
                 };
 
@@ -930,6 +933,7 @@ async function deleteTask(id) {
 
                 return true;
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Update project error:", error);
                 return false;
             }
@@ -940,8 +944,8 @@ async function deleteTask(id) {
             if (!user?.id) return;
 
             try {
-                const response = await fetch(
-                    `${API_URL}/projects/${id}?userId=${user.id}`,
+                const response = await request(
+                    `${API_URL}/projects/${id}`,
                     { method: "DELETE" }
                 );
 
@@ -959,6 +963,7 @@ async function deleteTask(id) {
                     ),
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Delete project error:", error);
             }
         }
@@ -992,8 +997,8 @@ async function deleteTask(id) {
 
         async function loadNotes() {
             try {
-                const response = await fetch(
-                    `${API_URL}/notes?userId=${user.id}`
+                const response = await request(
+                    `${API_URL}/notes`
                 );
 
                 const notesFromDatabase = await response.json();
@@ -1016,12 +1021,13 @@ async function deleteTask(id) {
                     notes: formattedNotes
                 }));
             } catch (error) {
+                if (error.name === "AbortError") return;
                 console.error("Error loading notes:", error);
             }
         }
 
         loadNotes();
-    }, [user?.id]);
+    }, [user?.id, request]);
 
 
     async function addNote(note) {
@@ -1031,13 +1037,13 @@ async function deleteTask(id) {
         }
 
         try {
-            const response = await fetch(`${API_URL}/notes`, {
+            const response = await request(`${API_URL}/notes`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    userId: user.id,
+
                     title : note.title,
                     content: note.content,
                 }),
@@ -1059,6 +1065,7 @@ async function deleteTask(id) {
                 notes: [newNote, ...prev.notes],
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Error adding note:", error);
         }
     }
@@ -1070,13 +1077,13 @@ async function deleteTask(id) {
         }
 
         try {
-            const response = await fetch(`${API_URL}/notes/${id}`, {
+            const response = await request(`${API_URL}/notes/${id}`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    userId: user.id,
+
                     title: updatedNote.title,
                     content: updatedNote.content,
                 }),
@@ -1101,6 +1108,7 @@ async function deleteTask(id) {
                 ),
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Update note error:", error);
         }
     }
@@ -1112,14 +1120,12 @@ async function deleteTask(id) {
         }
 
         try {
-            const response = await fetch(`${API_URL}/notes/${id}`, {
+            const response = await request(`${API_URL}/notes/${id}`, {
                 method: "DELETE",
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({
-                    userId: user.id,
-                }),
+                body: JSON.stringify({}),
             });
 
             const data = await response.json();
@@ -1134,6 +1140,7 @@ async function deleteTask(id) {
                 notes: prev.notes.filter((note) => note.id !== id),
             }));
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Delete note error:", error);
         }
     }
@@ -1172,7 +1179,7 @@ async function deleteTask(id) {
                 projects: data.projects,
                 addProject,
                 updateProject,
-                deleteProject,          
+                deleteProject,
                 updateProjectStatus,
                 toggleProject,
 
@@ -1182,6 +1189,7 @@ async function deleteTask(id) {
                 deleteNote
             }}
         >
+            {dataError && <p role="alert">{dataError}</p>}
             {children}
         </DataContext.Provider>
     );

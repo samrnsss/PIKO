@@ -2,11 +2,19 @@ const express = require("express");
 const Goal = require("../models/Goal");
 
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("goals"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 
 // GET: Fetch goals for a specific user
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -20,17 +28,15 @@ router.get("/", async (req, res) => {
 
         res.json(goals);
     } catch (error) {
-        console.error("Fetch goals error:", error);
-        res.status(500).json({
-            message: "Failed to fetch goals"
-        });
+        next(error);
     }
 });
 
 // POST: Create a new goal
-router.post("/", async (req, res) => {
+router.post("/", async (req, res, next) => {
     try {
-        const { text, dueDate, userId } = req.body;
+        const { text, dueDate } = req.body;
+        const { userId } = req.auth;
 
         if (!text || !text.trim() || !userId) {
             return res.status(400).json({
@@ -49,17 +55,15 @@ router.post("/", async (req, res) => {
             goal
         });
     } catch (error) {
-        console.error("Create goal error:", error);
-        res.status(500).json({
-            message: "Failed to create goal"
-        });
+        next(error);
     }
 });
 
 // PUT: Update a goal
-router.put("/:id", async (req, res) => {
+router.put("/:id", async (req, res, next) => {
     try {
-        const { text, dueDate, userId } = req.body;
+        const { text, dueDate } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -77,7 +81,7 @@ router.put("/:id", async (req, res) => {
                 dueDate: dueDate || ""
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
@@ -93,17 +97,14 @@ router.put("/:id", async (req, res) => {
             goal
         });
     } catch (error) {
-        console.error("Update goal error:", error);
-        res.status(500).json({
-            message: "Failed to update goal"
-        });
+        next(error);
     }
 });
 
 // PATCH: Toggle goal completion
-router.patch("/:id/toggle", async (req, res) => {
+router.patch("/:id/toggle", async (req, res, next) => {
     try {
-        const { userId } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -131,17 +132,14 @@ router.patch("/:id/toggle", async (req, res) => {
             goal
         });
     } catch (error) {
-        console.error("Toggle goal error:", error);
-        res.status(500).json({
-            message: "Failed to update goal"
-        });
+        next(error);
     }
 });
 
 // DELETE: Delete a goal
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -164,10 +162,7 @@ router.delete("/:id", async (req, res) => {
             message: "Goal deleted successfully"
         });
     } catch (error) {
-        console.error("Delete goal error:", error);
-        res.status(500).json({
-            message: "Failed to delete goal"
-        });
+        next(error);
     }
 });
 

@@ -1,0 +1,30 @@
+.profile-completion-page .profile-card { max-width: 860px; width: 100%; background: var(--card-color); color: var(--text-color); }
+.profile-completion-page .profile-large-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.profile-completion-page fieldset { border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: left; min-width: 0; }
+.profile-completion-page legend { font-weight: 600; padding: 0 8px; }
+.profile-completion-page legend small { color: var(--secondary-text); font-weight: 400; }
+.profile-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.profile-field label, .profile-picture-input > label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.profile-field p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.profile-completion-page p { color: var(--secondary-text); line-height: 1.5; }
+.profile-completion-page input:not([type=checkbox]), .profile-completion-page select, .profile-completion-page textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--input-color); color: var(--text-color); font: inherit; }
+.profile-completion-page fieldset > p { margin-top: 14px; font-size: 13px; }
+.profile-completion-page button { cursor: pointer; }
+.profile-completion-page fieldset button { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--hover-color); color: var(--text-color); }
+.profile-completion-page :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
+.profile-completion-page button:disabled { opacity: .6; cursor: wait; }
+.profile-picture-input { margin-bottom: 24px; }
+.profile-completion-meter { margin-top: 24px; text-align: left; }
+.profile-completion-meter progress { display: block; width: 100%; height: 12px; accent-color: var(--accent-color); margin: 12px 0; }
+.profile-completion-meter p { font-size: 13px; }
+.profile-interests { display: grid; gap: 12px; }
+.profile-interests label { display: flex; align-items: baseline; gap: 10px; }
+.profile-interests input { accent-color: var(--accent-color); }
+.profile-completion-page .profile-success { color: var(--accent-color); }
+.profile-completion-page .profile-error { color: #b42318; }
+[data-theme="dark"] .profile-completion-page .profile-error { color: #ff9a92; }
+@media (max-width: 600px) {
+    .profile-completion-page .profile-card { padding: 18px; }
+    .profile-field-grid { grid-template-columns: 1fr; }
+    .profile-completion-page fieldset { padding: 14px; }
+}

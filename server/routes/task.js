@@ -2,15 +2,23 @@ const express = require("express");
 const Task = require("../models/Task");
 
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("tasks"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 
 
 // =========================
 // GET ALL TASKS FOR A USER
 // =========================
 
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -23,11 +31,7 @@ router.get("/", async (req, res) => {
 
         res.json(tasks);
     } catch (error) {
-        console.error("Get tasks error:", error);
-
-        res.status(500).json({
-            message: "Server error"
-        });
+        next(error);
     }
 });
 
@@ -36,14 +40,10 @@ router.get("/", async (req, res) => {
 // CREATE TASK
 // =========================
 
-router.post("/", async (req, res) => {
+router.post("/", async (req, res, next) => {
     try {
-        const {
-            text,
-            priority,
-            dueDate,
-            userId
-        } = req.body;
+        const { text, priority, dueDate } = req.body;
+        const { userId } = req.auth;
 
         if (!text || !userId) {
             return res.status(400).json({
@@ -65,11 +65,7 @@ router.post("/", async (req, res) => {
             task
         });
     } catch (error) {
-        console.error("Create task error:", error);
-
-        res.status(500).json({
-            message: "Server error"
-        });
+        next(error);
     }
 });
 
@@ -78,14 +74,10 @@ router.post("/", async (req, res) => {
 // UPDATE TASK
 // =========================
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", async (req, res, next) => {
     try {
-        const {
-            text,
-            priority,
-            dueDate,
-            userId
-        } = req.body;
+        const { text, priority, dueDate } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -104,7 +96,8 @@ router.put("/:id", async (req, res) => {
                 dueDate
             },
             {
-                new: true
+                returnDocument: "after",
+                runValidators: true
             }
         );
 
@@ -119,11 +112,7 @@ router.put("/:id", async (req, res) => {
             task
         });
     } catch (error) {
-        console.error("Update task error:", error);
-
-        res.status(500).json({
-            message: "Server error"
-        });
+        next(error);
     }
 });
 
@@ -132,9 +121,9 @@ router.put("/:id", async (req, res) => {
 // TOGGLE TASK
 // =========================
 
-router.patch("/:id/toggle", async (req, res) => {
+router.patch("/:id/toggle", async (req, res, next) => {
     try {
-        const { userId } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -162,11 +151,7 @@ router.patch("/:id/toggle", async (req, res) => {
             task
         });
     } catch (error) {
-        console.error("Toggle task error:", error);
-
-        res.status(500).json({
-            message: "Server error"
-        });
+        next(error);
     }
 });
 
@@ -175,9 +160,9 @@ router.patch("/:id/toggle", async (req, res) => {
 // DELETE TASK
 // =========================
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -200,11 +185,7 @@ router.delete("/:id", async (req, res) => {
             message: "Task deleted successfully"
         });
     } catch (error) {
-        console.error("Delete task error:", error);
-
-        res.status(500).json({
-            message: "Server error"
-        });
+        next(error);
     }
 });
 

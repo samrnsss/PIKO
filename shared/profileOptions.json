@@ -1,0 +1,7 @@
+{
+  "ageGroup": ["Under 18", "18–24", "25–34", "35–44", "45–54", "55–64", "65+", "Prefer not to say"],
+  "gender": ["Woman", "Man", "Non-binary", "Self-described", "Prefer not to say"],
+  "educationLevel": ["School", "Undergraduate", "Graduate", "Postgraduate", "Doctorate", "Vocational training", "Other", "Prefer not to say"],
+  "userCategory": ["Student", "Working professional", "Freelancer", "Entrepreneur", "Content creator", "Homemaker", "Other"],
+  "interests": ["Academic and study management", "Professional and work management", "Personal productivity", "Habit building and self-improvement", "Project management", "Content creation", "Learning new skills", "Personal organisation", "Other"]
+}

@@ -5,7 +5,7 @@ import { useAuth } from "../context/useAuth";
 
 function Login() {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { login, authPending } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -54,9 +54,12 @@ function Login() {
 
                     {error && <p className="auth-error">{error}</p>}
 
-                    <button type="submit">Login</button>
+                    <button type="submit" disabled={authPending}>Login</button>
                 </form>
 
+                <p className="auth-switch">
+                    <Link to="/verify-email">Verify email or request a new link</Link>
+                </p>
                 <p className="auth-switch">
                     Don't have an account?{" "}
                     <Link to="/signup">Create one</Link>

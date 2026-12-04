@@ -1,14 +1,15 @@
 import "../auth.css";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
 function Signup() {
-    const navigate = useNavigate();
-    const { signup } = useAuth();
+    const { signup, authPending } = useAuth();
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
+    const [contactNumber, setContactNumber] = useState("");
+    const [registered, setRegistered] = useState(false);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [error, setError] = useState("");
@@ -20,8 +21,12 @@ function Signup() {
             setError("Passwords do not match.");
             return;
         }
+        if (!name.trim() || !/^\+[1-9]\d{7,14}$/.test(contactNumber.replace(/[\s()-]/g, ''))) {
+            setError("Enter your full name and an international contact number, such as +919876543210.");
+            return;
+        }
 
-        const result = await signup(name, email, password);
+        const result = await signup(name, email, contactNumber, password, confirmPassword);
 
         if (!result.success) {
             setError(result.message);
@@ -29,7 +34,9 @@ function Signup() {
         }
 
         setError("");
-        navigate("/");
+        setPassword("");
+        setConfirmPassword("");
+        setRegistered(true);
     }
 
     return (
@@ -40,9 +47,12 @@ function Signup() {
                     Start organizing your personal workspace.
                 </p>
 
-                <form onSubmit={handleSubmit}>
-                    <label>Name</label>
+                {registered ? <div role="status"><h2>Check your inbox</h2><p>Verify your email using the link we sent, then sign in to your workspace.</p><Link to="/verify-email">Resend verification email</Link></div> : <form onSubmit={handleSubmit}>
+                    <label htmlFor="signup-name">Full name</label>
                     <input
+                        id="signup-name"
+                        maxLength={100}
+                        autoComplete="name"
                         type="text"
                         placeholder="Enter your name"
                         value={name}
@@ -50,8 +60,10 @@ function Signup() {
                         required
                     />
 
-                    <label>Email</label>
+                    <label htmlFor="signup-email">Email address</label>
                     <input
+                        id="signup-email"
+                        autoComplete="email"
                         type="email"
                         placeholder="Enter your email"
                         value={email}
@@ -59,17 +71,27 @@ function Signup() {
                         required
                     />
 
-                    <label>Password</label>
+                    <label htmlFor="signup-phone">Contact number</label>
+                    <input id="signup-phone" type="tel" autoComplete="tel" placeholder="+919876543210" maxLength={32}
+                        value={contactNumber} onChange={e => setContactNumber(e.target.value)} required />
+                    <small>Include your country code. Phone verification is not enabled.</small>
+
+                    <label htmlFor="signup-password">Password</label>
                     <input
+                        id="signup-password"
+                        autoComplete="new-password"
                         type="password"
-                        placeholder="Create a password"
+                        placeholder="At least 12 characters"
+                        minLength={12}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
                     />
 
-                    <label>Confirm Password</label>
+                    <label htmlFor="signup-confirm">Confirm Password</label>
                     <input
+                        id="signup-confirm"
+                        autoComplete="new-password"
                         type="password"
                         placeholder="Confirm your password"
                         value={confirmPassword}
@@ -79,8 +101,9 @@ function Signup() {
 
                     {error && <p className="auth-error">{error}</p>}
 
-                    <button type="submit">Create Account</button>
-                </form>
+                    <button type="submit" disabled={authPending}>Create Account</button>
+                </form>}
+                {!registered && <p className="auth-switch"><Link to="/verify-email">Need a verification email?</Link></p>}
 
                 <p className="auth-switch">
                     Already have an account?{" "}

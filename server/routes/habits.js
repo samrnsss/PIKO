@@ -2,11 +2,19 @@ const express = require("express");
 const Habit = require("../models/Habit");
 
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("habits"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 
 // GET: Fetch habits for a specific user
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -20,17 +28,15 @@ router.get("/", async (req, res) => {
 
         res.json(habits);
     } catch (error) {
-        console.error("Fetch habits error:", error);
-        res.status(500).json({
-            message: "Failed to fetch habits"
-        });
+        next(error);
     }
 });
 
 // POST: Create a new habit
-router.post("/", async (req, res) => {
+router.post("/", async (req, res, next) => {
     try {
-        const { name, userId } = req.body;
+        const { name } = req.body;
+        const { userId } = req.auth;
 
         if (!name || !name.trim() || !userId) {
             return res.status(400).json({
@@ -48,17 +54,15 @@ router.post("/", async (req, res) => {
             habit
         });
     } catch (error) {
-        console.error("Create habit error:", error);
-        res.status(500).json({
-            message: "Failed to create habit"
-        });
+        next(error);
     }
 });
 
 // PUT: Update a habit
-router.put("/:id", async (req, res) => {
+router.put("/:id", async (req, res, next) => {
     try {
-        const { name, userId } = req.body;
+        const { name } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -75,7 +79,7 @@ router.put("/:id", async (req, res) => {
                 name: name?.trim()
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
@@ -91,17 +95,14 @@ router.put("/:id", async (req, res) => {
             habit
         });
     } catch (error) {
-        console.error("Update habit error:", error);
-        res.status(500).json({
-            message: "Failed to update habit"
-        });
+        next(error);
     }
 });
 
 // PATCH: Toggle habit completion
-router.patch("/:id/toggle", async (req, res) => {
+router.patch("/:id/toggle", async (req, res, next) => {
     try {
-        const { userId } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -129,17 +130,14 @@ router.patch("/:id/toggle", async (req, res) => {
             habit
         });
     } catch (error) {
-        console.error("Toggle habit error:", error);
-        res.status(500).json({
-            message: "Failed to update habit"
-        });
+        next(error);
     }
 });
 
 // DELETE: Delete a habit
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({
@@ -162,10 +160,7 @@ router.delete("/:id", async (req, res) => {
             message: "Habit deleted successfully"
         });
     } catch (error) {
-        console.error("Delete habit error:", error);
-        res.status(500).json({
-            message: "Failed to delete habit"
-        });
+        next(error);
     }
 });
 

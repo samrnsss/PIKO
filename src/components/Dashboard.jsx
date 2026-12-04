@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import ActivityGraph from "./ActivityGraph";
 import ImportantDeadlines from "./ImportantDeadlines";
 import DataContext from "../context/DataContext";
+import Card from "./Card";
+import ProgressBar from "./ProgressBar";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const pad = (value) => String(value).padStart(2, "0");
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 function Dashboard() {
-    const { tasks = [], goals = [] } = useContext(DataContext);
+    const { tasks = [], goals = [], habits = [], topics = [], projects = [] } = useContext(DataContext);
     const todayKey = dateKey(new Date());
     const [month, setMonth] = useState(() => {
         const today = new Date();
@@ -57,8 +59,78 @@ function Dashboard() {
         setSelectedDate(dateKey(today));
     }
 
+    // Restore the original overview, using the existing Card and ProgressBar components.
+    const remainingTasks = tasks.filter(task => !task.completed);
+    const getProgress = items => items.length
+        ? Math.round(items.filter(item => item.completed).length / items.length * 100)
+        : 0;
+    const taskProgress = getProgress(tasks);
+    const habitProgress = getProgress(habits);
+    const learningProgress = getProgress(topics);
+    const overallProgress = Math.round((taskProgress + habitProgress + learningProgress) / 3);
+
     return (
         <section className="dashboard dashboard-calendar">
+            <div className="dashboard-overview">
+                <Card title="Tasks" value={remainingTasks.length} description="Tasks remaining" />
+                <Card title="Goals" value={goals.filter(goal => !goal.completed).length} description="Active goals" />
+                <Card title="Habits" value={habits.filter(habit => habit.completed).length} description="Completed habits" />
+                <Card title="Learning" value={topics.filter(topic => topic.completed).length} description="Topics completed" />
+                <Card title="Projects" value={projects.filter(project => !project.completed).length} description="Projects you're building" />
+
+                <div className="progress-card">
+                    <h2>Your Progress</h2>
+                    <ProgressBar label="Tasks" progress={taskProgress} />
+                    <ProgressBar label="Habits" progress={habitProgress} />
+                    <ProgressBar label="Learning" progress={learningProgress} />
+                    <div className="overall-progress"><strong>Overall Progress</strong><span>{overallProgress}%</span></div>
+                </div>
+
+                <div className="task-overview-card">
+                    <h2>Task Overview</h2>
+                    <div className="task-overview">
+                        <div><strong>{remainingTasks.filter(task => task.dueDate && task.dueDate < todayKey).length}</strong><span>Overdue</span></div>
+                        <div><strong>{remainingTasks.filter(task => task.dueDate === todayKey).length}</strong><span>Due Today</span></div>
+                        <div><strong>{remainingTasks.filter(task => task.dueDate > todayKey).length}</strong><span>Upcoming</span></div>
+                        <div><strong>{remainingTasks.filter(task => task.priority === "High").length}</strong><span>High Priority</span></div>
+                    </div>
+                </div>
+
+                <div className="dashboard-extra">
+                    <div className="goal-progress-card">
+                        <h2>Goal Progress</h2>
+                        <ProgressBar label="Goals" progress={getProgress(goals)} />
+                    </div>
+                    <div className="project-status-card">
+                        <h2>Project Status</h2>
+                        {["Not Started", "In Progress", "Completed"].map(status => (
+                            <div className="project-status" key={status}>
+                                <span>{status}</span>
+                                <strong>{projects.filter(project => (project.status || "Not Started").toLowerCase() === status.toLowerCase()).length}</strong>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="recent-tasks">
+                    <h2>Recent Tasks</h2>
+                    {tasks.length === 0 ? <p className="empty-message">No tasks yet. Add your first task! 🚀</p> :
+                        tasks.slice(0, 5).map(task => (
+                            <div className="recent-task" key={task.id}>
+                                <span className={task.completed ? "completed" : ""}>{task.text}</span>
+                                <span>{task.completed ? "✓" : "○"}</span>
+                            </div>
+                        ))}
+                </div>
+                <div className="todays-focus">
+                    <h2>Today's Focus</h2>
+                    {remainingTasks.length === 0 ? <p className="empty-message">Nothing urgent today. Enjoy your day! 🌱</p> :
+                        remainingTasks.slice(0, 3).map(task => (
+                            <div className="focus-item" key={task.id}><span>○</span><span>{task.text}</span></div>
+                        ))}
+                </div>
+            </div>
+
             <ActivityGraph />
             <ImportantDeadlines />
 

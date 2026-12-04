@@ -152,10 +152,10 @@ function Projects() {
                             <input
                                 type="checkbox"
                                 checked={Boolean(item.completed)}
-                                onChange={() => {
-                                    toggleProject(item.id);
+                                onChange={async () => {
+                                    const saved = await toggleProject(item.id);
 
-                                    if (!item.completed) {
+                                    if (saved && !item.completed) {
                                         recordActivity();
                                     }
                                 }}

@@ -83,3 +83,11 @@
     font-weight: 600;
     text-decoration: none;
 }
+
+[data-theme="dark"] .auth-page { background: var(--bg-color); }
+[data-theme="dark"] .auth-card { background: var(--card-color); color: var(--text-color); }
+[data-theme="dark"] .auth-card h1, [data-theme="dark"] .auth-switch a { color: var(--accent-color); }
+[data-theme="dark"] .auth-card label, [data-theme="dark"] .auth-subtitle, [data-theme="dark"] .auth-switch { color: var(--secondary-text); }
+[data-theme="dark"] .auth-card input { background: var(--input-color); color: var(--text-color); border-color: var(--border-color); }
+[data-theme="dark"] .auth-error { color: #ff9a92; }
+.auth-card button:disabled { opacity: .6; cursor: wait; }

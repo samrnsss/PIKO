@@ -6,7 +6,7 @@ function Sidebar({ setSearchOpen, setSearchTerm }) {
     const { user } = useAuth();
 
     const menuItems = [
-        { name: "Dashboard", path: "/" },
+        { name: "Dashboard", path: "/dashboard" },
         { name: "Tasks", path: "/tasks" },
         { name: "Goals", path: "/goals" },
         { name: "Habits", path: "/habits" },

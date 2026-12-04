@@ -3,11 +3,19 @@ const mongoose = require("mongoose");
 const Project = require("../models/Project");
 
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("projects"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 
 //get: fetch projects for a user
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
         if(!mongoose.Types.ObjectId.isValid(userId)) {
             return res.status(400).json({ 
                 message: "Invalid user ID" 
@@ -19,25 +27,15 @@ router.get("/", async (req, res) => {
         });
         res.json(projects);
     } catch (error) {
-        res.status(500).json({
-            message: "Failed to fetch projects",
-            error: error.message,
-        });
+        next(error);
     }
 });
 
 //post: create a new project
-router.post("/", async (req, res) => {
+router.post("/", async (req, res, next) => {
     try {
-        const { 
-            userId,
-            name, 
-            description, 
-            dueDate, 
-            status,
-            completed
-
-        } = req.body;
+        const { name, description, dueDate, status, completed } = req.body;
+        const { userId } = req.auth;
 
         if(!mongoose.Types.ObjectId.isValid(userId)) {
             return res.status(400).json({ 
@@ -61,24 +59,15 @@ router.post("/", async (req, res) => {
         });
         res.status(201).json(project);
     } catch (error) {
-        res.status(500).json({
-            message: "Failed to create project",
-            error: error.message,
-        });
+        next(error);
     }
 });
 
 //update project
-router.put("/:id", async (req, res) => {
+router.put("/:id", async (req, res, next) => {
     try {
-        const{
-            userId,
-            name,
-            description,
-            dueDate,
-            status,
-            completed
-        } = req.body;
+        const { name, description, dueDate, status, completed } = req.body;
+        const { userId } = req.auth;
         
 
         if(
@@ -104,7 +93,7 @@ router.put("/:id", async (req, res) => {
                 completed
             },
             { 
-                new: true,
+                returnDocument: "after",
                 runValidators: true,}
         );
         if(!project) {
@@ -114,17 +103,14 @@ router.put("/:id", async (req, res) => {
         }
         res.json(project);
     } catch (error) {
-        res.status(500).json({
-            message: "Failed to update project",
-            error: error.message,
-        });
+        next(error);
     }
 });
 
 //delete project
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
         const { id } = req.params;
 
         if(
@@ -151,10 +137,7 @@ router.delete("/:id", async (req, res) => {
             message: "Project deleted successfully",
         });
     } catch (error) {
-        res.status(500).json({
-            message: "Failed to delete project",
-            error: error.message,
-        });
+        next(error);
     }
 });
 

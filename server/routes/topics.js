@@ -2,11 +2,19 @@ const express = require("express");
 const Topic = require("../models/Topic");
 
 const router = express.Router();
+const requireAuth = require("../middleware/requireAuth");
+const validateResource = require("../middleware/validateResource");
+router.use(requireAuth);
+router.use(validateResource("topics"));
+router.param("id", (req, res, next, id) => {
+    if (!require("mongoose").isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid record ID." });
+    next();
+});
 
 // GET all topics for a user
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({ message: "User ID is required" });
@@ -15,15 +23,15 @@ router.get("/", async (req, res) => {
         const topics = await Topic.find({ userId }).sort({ createdAt: -1 });
         res.json(topics);
     } catch (error) {
-        console.error("Error fetching topics:", error);
-        res.status(500).json({ message: "Failed to fetch topics" });
+        next(error);
     }
 });
 
 // ADD a topic
-router.post("/", async (req, res) => {
+router.post("/", async (req, res, next) => {
     try {
-        const { name, userId } = req.body;
+        const { name } = req.body;
+        const { userId } = req.auth;
 
         if (!name || !name.trim() || !userId) {
             return res.status(400).json({
@@ -41,15 +49,15 @@ router.post("/", async (req, res) => {
             topic
         });
     } catch (error) {
-        console.error("Error creating topic:", error);
-        res.status(500).json({ message: "Server error" });
+        next(error);
     }
 });
 
 // EDIT a topic
-router.put("/:id", async (req, res) => {
+router.put("/:id", async (req, res, next) => {
     try {
-        const { name, userId } = req.body;
+        const { name } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({ message: "User ID is required" });
@@ -58,7 +66,7 @@ router.put("/:id", async (req, res) => {
         const topic = await Topic.findOneAndUpdate(
             { _id: req.params.id, userId },
             { name: name?.trim() },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!topic) {
@@ -67,15 +75,14 @@ router.put("/:id", async (req, res) => {
 
         res.json({ message: "Topic updated successfully", topic });
     } catch (error) {
-        console.error("Error updating topic:", error);
-        res.status(500).json({ message: "Server error" });
+        next(error);
     }
 });
 
 // TOGGLE completion
-router.patch("/:id/toggle", async (req, res) => {
+router.patch("/:id/toggle", async (req, res, next) => {
     try {
-        const { userId } = req.body;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({ message: "User ID is required" });
@@ -95,15 +102,14 @@ router.patch("/:id/toggle", async (req, res) => {
 
         res.json({ message: "Topic updated successfully", topic });
     } catch (error) {
-        console.error("Error toggling topic:", error);
-        res.status(500).json({ message: "Server error" });
+        next(error);
     }
 });
 
 // DELETE a topic
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
     try {
-        const { userId } = req.query;
+        const { userId } = req.auth;
 
         if (!userId) {
             return res.status(400).json({ message: "User ID is required" });
@@ -120,8 +126,7 @@ router.delete("/:id", async (req, res) => {
 
         res.json({ message: "Topic deleted successfully" });
     } catch (error) {
-        console.error("Error deleting topic:", error);
-        res.status(500).json({ message: "Server error" });
+        next(error);
     }
 });
 
