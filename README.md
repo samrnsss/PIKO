@@ -16,4 +16,4 @@ It helps manage **tasks, goals, habits, learning, projects, and notes** through 
 
 PIKO is currently being developed as a learning project.
 
-<img width="832" height="662" alt="Screenshot 2026-11-25 142855" src="https://github.com/user-attachments/assets/71456075-002f-40eb-b588-87b2473037b3" />
+
